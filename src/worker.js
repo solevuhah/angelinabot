@@ -123,6 +123,23 @@ export default {
       const isPrivateChat = message?.chat?.type === "private";
 
       if (message?.chat?.id && (isStart || isSend)) {
+        // In groups, try to remove the .send trigger so the bot's greeting
+        // appears in its place. The bot must be an admin with delete permission.
+        if (isSend && message.chat.type !== "private" && message.message_id) {
+          try {
+            await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/deleteMessage`, {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({
+                chat_id: message.chat.id,
+                message_id: message.message_id
+              })
+            });
+          } catch (error) {
+            console.error("Could not delete .send trigger", error);
+          }
+        }
+
         const telegramResponse = await fetch(
           `https://api.telegram.org/bot${env.BOT_TOKEN}/sendMessage`,
           {
