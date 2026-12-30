@@ -118,7 +118,7 @@ export default {
 
       const message = update?.message;
       const text = message?.text ?? "";
-      const isStart = /^\\/start(?:@\\w+)?(?:\\s|$)/.test(text);
+      const isStart = /^\/start(?:@\w+)?(?:\s|$)/.test(text);
 
       if (message?.chat?.id && isStart) {
         const telegramResponse = await fetch(
