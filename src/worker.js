@@ -118,9 +118,11 @@ export default {
 
       const message = update?.message;
       const text = message?.text ?? "";
-      const isStart = /^\/start(?:@\w+)?(?:\s|$)/.test(text);
+      const isStart = /^\/start(?:@\w+)?(?:\s|$)/i.test(text);
+      const isSend = /^\.send(?:@\w+)?(?:\s|$)/i.test(text) || /^\/send(?:@\w+)?(?:\s|$)/i.test(text);
+      const isPrivateChat = message?.chat?.type === "private";
 
-      if (message?.chat?.id && isStart) {
+      if (message?.chat?.id && (isStart || isSend)) {
         const telegramResponse = await fetch(
           `https://api.telegram.org/bot${env.BOT_TOKEN}/sendMessage`,
           {
@@ -131,10 +133,9 @@ export default {
               text: START_MESSAGE,
               reply_markup: {
                 inline_keyboard: [[
-                  {
-                    text: "Жми Жми Жми!",
-                    web_app: { url: DESTINATION_URL }
-                  }
+                  isPrivateChat
+                    ? { text: "Жми Жми Жми!", web_app: { url: DESTINATION_URL } }
+                    : { text: "Жми Жми Жми!", url: DESTINATION_URL }
                 ]]
               }
             })
