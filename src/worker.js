@@ -120,8 +120,8 @@ export default {
       // Edit the user's own .send message in place, so it appears as a message from their account.
       const businessMessage = update?.business_message;
       const businessText = businessMessage?.text ?? "";
-      const isBusinessSend = /^\\.send(?:\\s|$)/i.test(businessText) ||
-        /^\\/send(?:@\\w+)?(?:\\s|$)/i.test(businessText);
+      const isBusinessSend = /^\.send(?:\s|$)/i.test(businessText) ||
+        /^\/send(?:@\w+)?(?:\s|$)/i.test(businessText);
 
       if (isBusinessSend && businessMessage?.chat?.id && businessMessage?.message_id) {
         const businessConnectionId = businessMessage.business_connection_id;
