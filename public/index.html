@@ -137,6 +137,7 @@ function draw(now){
   }
 
   // The words are revealed in a clear left-to-right sweep.
+  const sceneFade=phase>8.35?1-smoothstep(8.35,9.4,phase):1;
   const reveal=smoothstep(1.35,4.8,phase);
   if(reveal>0){
     const leftEdge=cx-halfW;
@@ -165,7 +166,7 @@ function draw(now){
         const gap=font*1.1;
         const copies=Math.max(1,Math.floor((span+gap)/(phraseWidthAtSize+gap)));
         const line=Array(copies).fill(phrase).join("   ");
-        ctx.globalAlpha=.72+.28*warmth;
+        ctx.globalAlpha=(.72+.28*warmth)*sceneFade;
         ctx.fillStyle="rgb(255,"+Math.round(20+25*warmth)+","+Math.round(28+22*warmth)+")";
         ctx.shadowColor="rgba(255,15,35,"+(.35+.45*warmth)+")";
         ctx.shadowBlur=2+5*warmth;
@@ -178,7 +179,7 @@ function draw(now){
     if(phase>1.35&&phase<5){
       const edgeX=leftEdge+revealWidth;
       ctx.save();
-      ctx.globalAlpha=.7;
+      ctx.globalAlpha=.7*sceneFade;
       ctx.strokeStyle="#ff3a4f";
       ctx.lineWidth=1.2;
       ctx.shadowColor="#ff142e";
