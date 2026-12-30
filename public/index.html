@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <title>Ангелина</title>
 <style>
@@ -36,8 +36,7 @@ const phrases=[
 "אני אוהבת אותך, אנג'לינה","Ngiyakuthanda, Angelina","Ke a u rata, Angelina",
 "Te dua, Angelina","Català: t’estimo, Angelina","Is breá liom tú, Angelina"
 ];
-const TAU=Math.PI*2;
-let W=0,H=0,D=1,rows=[],outline=[],start=0;
+let W=0,H=0,D=1,rows=[],start=0;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 function makeHeart(){
@@ -51,8 +50,7 @@ function makeHeart(){
     pts.push({x,y});
     minY=Math.min(minY,y);maxY=Math.max(maxY,y);
   }
-  outline=pts;
-  const count=clamp(Math.floor(H/18),27,43);
+  const count=clamp(Math.floor(H/31),23,31);
   rows=[];
   for(let j=0;j<count;j++){
     const t=.018+j/(count-1)*.964;
@@ -75,7 +73,8 @@ function makeHeart(){
 }
 function resize(){
   D=Math.min(window.devicePixelRatio||1,1.7);
-  W=window.innerWidth;H=window.innerHeight;
+  W=window.visualViewport?.width||window.innerWidth;
+  H=window.visualViewport?.height||window.innerHeight;
   canvas.width=Math.round(W*D);canvas.height=Math.round(H*D);
   ctx.setTransform(D,0,0,D,0,0);
   makeHeart();
@@ -89,67 +88,69 @@ function draw(now){
   ctx.fillStyle="#000";
   ctx.fillRect(0,0,W,H);
 
-  // A red ignition wave rises from the heart's tip to its upper curves.
-  const cycle=9.6;
-  const phase=t%cycle;
-  const ignitionDuration=5.7;
-  const progress=clamp(phase/ignitionDuration,0,1);
-  const front=0.985-progress*.97;
-  const fade=phase<7.5?1:1-smoothstep(7.5,9.6,phase);
-  const centerX=W/2,centerY=H*.505;
-  const halfWidth=W*.455,halfHeight=H*.345;
-  const baseFont=clamp(W/44,8,15);
+  // Begin completely black, then ignite each row from both outer edges inward.
+  if(t>0.85){
+    const progress=smoothstep(0.95,5.2,t);
+    const centerX=W/2;
+    const centerY=H*.51;
+    const unit=Math.min(W*.47,H*.34);
+    const halfWidth=unit;
+    const halfHeight=unit*.91;
+    const baseFont=clamp(Math.min(W/29,H/52),10,17);
 
-  // Subtle dark-crimson haze behind the text heart.
-  const haze=ctx.createRadialGradient(centerX,centerY+halfHeight*.18,2,centerX,centerY,halfWidth*.95);
-  haze.addColorStop(0,"rgba(90,0,12,.16)");
-  haze.addColorStop(.55,"rgba(45,0,7,.09)");
-  haze.addColorStop(1,"rgba(0,0,0,0)");
-  ctx.fillStyle=haze;
-  ctx.fillRect(0,0,W,H);
+    ctx.textAlign="center";
+    ctx.textBaseline="middle";
+    ctx.save();
+    ctx.globalCompositeOperation="source-over";
 
-  ctx.textAlign="center";
-  ctx.textBaseline="middle";
-  ctx.save();
-  ctx.globalCompositeOperation="lighter";
-  rows.forEach((row,i)=>{
-    const phrase=phrases[(i+Math.floor(t*.32))%phrases.length];
-    const y=centerY+(row.t-.5)*2*halfHeight;
-    const lit=smoothstep(front-.045,front+.045,row.t);
-    const frontGlow=Math.exp(-Math.pow((row.t-front)/.034,2));
-    const strength=(.035+lit*.965)*fade;
-    const pulse=.94+.06*Math.sin(t*3.2-i*.26);
-    const lightness=5.5+strength*43+frontGlow*13*fade;
-    const glow=2+strength*19+frontGlow*23;
-    const redColor="hsl(354 100% "+clamp(lightness,4,64)+"%)";
-    const glowColor="rgba(255,18,42,"+clamp(.12+strength*.72+frontGlow*.16,0,.95)+")";
+    rows.forEach((row,i)=>{
+      const phrase=phrases[(i+Math.floor(t*.16))%phrases.length];
+      const y=centerY+(row.t-.5)*2*halfHeight;
 
-    for(let n=0;n<row.intervals.length;n++){
-      const [left,right]=row.intervals[n];
-      const x1=centerX+left*halfWidth;
-      const x2=centerX+right*halfWidth;
-      const span=x2-x1;
-      const mid=(x1+x2)/2;
-      ctx.font="600 "+baseFont+"px system-ui,Arial,sans-serif";
-      const phraseWidth=ctx.measureText(phrase).width;
-      const font=clamp(baseFont*Math.min(1,(span*.94)/Math.max(phraseWidth,1)),5.2,baseFont);
-      ctx.font="600 "+font+"px system-ui,Arial,sans-serif";
-      const unit=ctx.measureText(phrase).width;
-      const gap=font*1.4;
-      const copies=Math.max(1,Math.floor((span+gap)/(unit+gap)));
-      const line=Array(copies).fill(phrase).join("   ");
+      row.intervals.forEach(([left,right])=>{
+        const x1=centerX+left*halfWidth;
+        const x2=centerX+right*halfWidth;
+        const span=x2-x1;
+        const mid=(x1+x2)/2;
 
-      ctx.globalAlpha=(.76+strength*.24)*pulse;
-      ctx.fillStyle=redColor;
-      ctx.shadowColor=glowColor;
-      ctx.shadowBlur=glow;
-      ctx.fillText(line,mid,y);
-    }
-  });
-  ctx.restore();
+        ctx.font="600 "+baseFont+"px system-ui,Arial,sans-serif";
+        const phraseWidth=ctx.measureText(phrase).width;
+        const font=clamp(baseFont*Math.min(1,(span*.96)/Math.max(phraseWidth,1)),6.2,baseFont);
+        ctx.font="600 "+font+"px system-ui,Arial,sans-serif";
+
+        const unitWidth=ctx.measureText(phrase).width;
+        const gap=font*1.25;
+        const copies=Math.max(1,Math.floor((span+gap)/(unitWidth+gap)));
+        const line=Array(copies).fill(phrase).join("   ");
+
+        const gradient=ctx.createLinearGradient(x1,0,x2,0);
+        const stops=16;
+        for(let s=0;s<=stops;s++){
+          const position=s/stops;
+          const fromEdge=Math.min(position,1-position)*2;
+          const lit=progress<=0?0:smoothstep(Math.max(0,fromEdge-.025),Math.min(1,fromEdge+.025),progress);
+          const pulse=progress>.96?(.94+.06*Math.sin(t*2.2)):1;
+          const brightness=lit*pulse;
+          const red=Math.round(5+brightness*238);
+          const green=Math.round(brightness*3);
+          const blue=Math.round(1+brightness*12);
+          gradient.addColorStop(position,"rgb("+red+","+green+","+blue+")");
+        }
+
+        const glowPower=progress*progress;
+        ctx.globalAlpha=1;
+        ctx.fillStyle=gradient;
+        ctx.shadowColor="rgba(255,0,22,"+(glowPower*.62)+")";
+        ctx.shadowBlur=glowPower*8;
+        ctx.fillText(line,mid,y);
+      });
+    });
+    ctx.restore();
+  }
   requestAnimationFrame(draw);
 }
 addEventListener("resize",resize,{passive:true});
+if(window.visualViewport) window.visualViewport.addEventListener("resize",resize,{passive:true});
 resize();
 start=performance.now();
 requestAnimationFrame(draw);
