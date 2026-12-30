@@ -3,190 +3,108 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#050411">
-<title>Для тебя</title>
+<meta name="theme-color" content="#000000">
+<title>Ангелина</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050411}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
-#caption{position:fixed;top:max(24px,env(safe-area-inset-top));left:0;width:100%;text-align:center;pointer-events:none;color:#f5eaff;text-shadow:0 0 7px #ff36bd,0 0 19px #a42cff,0 0 34px #00eaff;letter-spacing:.28em;font:600 clamp(13px,3vw,18px)/1.4 Georgia,serif;opacity:.9}
-#caption small{display:block;margin-top:6px;font:9px/1.4 monospace;letter-spacing:.42em;color:#9adfff;text-shadow:0 0 12px #08dfff;opacity:.78}
-#vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 49%,transparent 25%,rgba(3,2,14,.28) 72%,rgba(1,1,8,.88) 130%)}
+#title{position:fixed;top:max(22px,env(safe-area-inset-top));left:0;width:100%;text-align:center;color:#fff4fb;pointer-events:none;font:600 clamp(13px,3vw,18px)/1.5 Georgia,serif;letter-spacing:.42em;text-shadow:0 0 8px #ff3b9d,0 0 22px #ff168c,0 0 34px #a900ff;opacity:.86}
+#sub{display:block;margin-top:5px;font:9px/1.4 monospace;letter-spacing:.35em;color:#b9eaff;text-shadow:0 0 12px #00bfff}
 </style>
 </head>
 <body>
-<canvas id="scene"></canvas>
-<div id="caption">ДЛЯ ТЕБЯ<small>RGB · NEON BLOOM</small></div>
-<div id="vignette"></div>
+<canvas id="heart"></canvas>
+<div id="title">АНГЕЛИНА<span id="sub">ТЫ ОСОБЕННАЯ · YOU ARE SPECIAL</span></div>
 <script>
 (()=>{
 "use strict";
-const canvas=document.getElementById("scene");
-const ctx=canvas.getContext("2d",{alpha:false,desynchronized:true});
-const WORD="для тебя ";
-const LAYERS=[[3,.30],[4,.42],[5,.55],[5,.67],[6,.80]];
-const TAU=Math.PI*2, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const smooth=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
-let W=0,H=0,DPR=1,cellW=8,cellH=11,cols=0,rows=0,font=10;
-let stars=[],rings=[],last=0,start=0,lastGlyphs=[],burst=null;
+const canvas=document.getElementById("heart"),ctx=canvas.getContext("2d",{alpha:false});
+const phrases=[
+"Я люблю тебя, Ангелина!","I love you, Angelina!","Te amo, Angelina!","Je t’aime, Angelina!",
+"Ich liebe dich, Angelina!","Ti amo, Angelina!","Eu te amo, Angelina!","Te quiero, Angelina!",
+"愛してる、アンジェリーナ！","愛してるよ、アンジェリーナ！","사랑해, 안젤리나!","Я цябе кахаю, Ангеліна!",
+"Я кохаю тебе, Ангеліно!","Обичам те, Ангелина!","Szeretlek, Angelina!","Miluji tě, Angelino!",
+"Ľúbim ťa, Angelina!","Kocham cię, Angelino!","Ljubim te, Angelina!","Volim te, Angelina!",
+"Σ’ αγαπώ, Αντζελίνα!","Seni seviyorum, Angelina!","دوستت دارم، آنجلینا!","أحبك يا أنجلينا!",
+"मैं तुमसे प्यार करता हूँ, एंजेलीना!","நான் உன்னை காதலிக்கிறேன், ஏஞ்சலினா!","รักเธอนะ แองเจลิน่า!",
+"Anh yêu em, Angelina!","Aku cinta kamu, Angelina!","Mahal kita, Angelina!","Jeg elsker dig, Angelina!",
+"Ik hou van je, Angelina!","Jag älskar dig, Angelina!","Jeg elsker deg, Angelina!","Rakastan sinua, Angelina!",
+"Ég elska þig, Angelina!","Aš tave myliu, Angelina!","Es tevi mīlu, Angelina!","Ma armastan sind, Angelina!",
+"Te iubesc, Angelina!","Volim te, Angelina!","Mən səni sevirəm, Angelina!","მიყვარხარ, ანჯელინა!",
+"אני אוהב אותך, אנג'לינה!","אני אוהבת אותך, אנג'לינה!","Seni seviyorum, Angelina!","Kuv hlub koj, Angelina!"
+];
+const TAU=Math.PI*2;let W=0,H=0,D=1,rows=[],stars=[],start=0,last=0;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const inside=(x,y)=>Math.pow(x*x+y*y-1,3)-x*x*y*y*y<=0;
 function resize(){
- DPR=Math.min(devicePixelRatio||1,1.35);W=innerWidth;H=innerHeight;
- canvas.width=Math.round(W*DPR);canvas.height=Math.round(H*DPR);
- ctx.setTransform(DPR,0,0,DPR,0,0);
- cols=Math.round(clamp(W/8.6,42,100));rows=Math.round(cols*H/W);
- cellW=W/cols;cellH=H/rows;font=Math.max(7,cellH*.94);
- ctx.textAlign="center";ctx.textBaseline="middle";ctx.font=font+"px monospace";
- stars=Array.from({length:Math.round(clamp(W*H/6500,65,180))},()=>({
-  x:Math.random()*W,y:Math.random()*H,r:.35+Math.random()*1.35,
-  p:Math.random()*TAU,s:.25+Math.random()*.75
- }));
- rings=Array.from({length:5},(_,i)=>({r:.22+i*.16,p:i*1.2}));
- lastGlyphs=[];burst=null;
-}
-function background(t){
- const g=ctx.createRadialGradient(W*.5,H*.48,0,W*.5,H*.48,Math.max(W,H)*.78);
- g.addColorStop(0,"#21113c");g.addColorStop(.34,"#110d2c");
- g.addColorStop(.68,"#09091c");g.addColorStop(1,"#02020a");
- ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
- for(let i=0;i<3;i++){
-  const x=W*(.5+Math.sin(t*.17+i*2.1)*.19);
-  const y=H*(.49+Math.cos(t*.21+i*1.8)*.14);
-  const r=Math.min(W,H)*(.17+i*.035);
-  const rg=ctx.createRadialGradient(x,y,0,x,y,r);
-  const colors=["rgba(255,20,150,.11)","rgba(0,220,255,.10)","rgba(145,30,255,.12)"];
-  rg.addColorStop(0,colors[i]);rg.addColorStop(1,"rgba(0,0,0,0)");
-  ctx.fillStyle=rg;ctx.fillRect(x-r,y-r,r*2,r*2);
+ D=Math.min(devicePixelRatio||1,1.6);W=innerWidth;H=innerHeight;
+ canvas.width=Math.round(W*D);canvas.height=Math.round(H*D);
+ ctx.setTransform(D,0,0,D,0,0);
+ const scale=Math.min(W*.43,H*.34),cx=W/2,cy=H*.54;
+ const n=Math.max(25,Math.min(43,Math.floor(H/19)));
+ rows=[];
+ for(let j=0;j<n;j++){
+  const yy=-.96+j*1.92/(n-1), xs=[];
+  for(let x=-1.25;x<=1.25;x+=.006)if(inside(x,yy))xs.push(x);
+  if(xs.length)rows.push({y:cy-yy*scale,left:cx+xs[0]*scale,right:cx+xs[xs.length-1]*scale,index:j});
  }
- for(const s of stars){
-  const a=.17+.57*(.5+.5*Math.sin(t*s.s*1.7+s.p));
-  ctx.fillStyle="rgba(190,220,255,"+a+")";ctx.fillRect(s.x,s.y,s.r,s.r);
-  if(s.r>1.15){ctx.fillStyle="rgba(0,225,255,"+(a*.25)+")";ctx.fillRect(s.x-2,s.y,s.r+4,1)}
- }
- ctx.save();ctx.translate(W*.5,H*.51);ctx.globalCompositeOperation="lighter";
- for(let i=0;i<rings.length;i++){
-  const q=rings[i],rad=Math.min(W,H)*q.r*(1+.035*Math.sin(t*1.2+q.p));
-  ctx.beginPath();ctx.ellipse(0,0,rad,rad*.36,-.12,0,TAU);
-  ctx.strokeStyle=i%2?"rgba(0,220,255,.11)":"rgba(255,35,180,.12)";
-  ctx.lineWidth=1;ctx.stroke();
- }
- ctx.restore();
- ctx.fillStyle="rgba(160,190,255,.025)";
- for(let y=(t*18)%5;y<H;y+=5)ctx.fillRect(0,y,W,1);
-}
-function project(p,yaw,pitch,scale){
- const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
- const x=p[0]*cy-p[2]*sy,z0=p[0]*sy+p[2]*cy;
- const y=p[1]*cp-z0*sp,z=z0*cp+p[1]*sp;
- const depth=2.25-z*.62,k=1.45/depth;
- return {x:W*.5+x*scale*k,y:H*.515-y*scale*k,z:z};
-}
-function petalPoint(layer,index,u,v,open){
- const count=LAYERS[layer][0],size=LAYERS[layer][1];
- const angle=TAU*index/count+layer*.19+Math.sin(layer*5.3)*.035;
- const r0=.035+u*(.14+size*.91);
- const width=size*.34*Math.pow(Math.max(0,Math.sin(Math.PI*u)),.82);
- const spread=width*v;
- const x=r0*Math.cos(angle)-spread*Math.sin(angle);
- const z=r0*Math.sin(angle)+spread*Math.cos(angle);
- const inner=1-layer/(LAYERS.length-1);
- const cup=(1-v*v)*Math.sin(Math.PI*u)*(.11+inner*.17);
- const arch=(.08+inner*.2)*Math.sin(Math.PI*u)+u*(.025+inner*.12);
- const curl=(1-open)*inner*.23*Math.sin(u*Math.PI*.9);
- return [x,arch+cup+curl,z];
-}
-function hueFor(layer,index,u,v,t,light){
- const hue=(184+layer*34+index*19+u*48+v*10+t*28)%360;
- return "hsl("+hue+",96%,"+(31+light*38)+"%)";
-}
-function buildRose(t){
- const open=smooth(.15,3.8,t),yaw=t*.39+.15*Math.sin(t*.33);
- const pitch=.48+.1*Math.sin(t*.53),scale=Math.min(W,H)*.82;
- const zbuf=new Float32Array(cols*rows);zbuf.fill(-1e9);
- const cells=new Array(cols*rows),uSteps=28,vSteps=17;
- for(let layer=0;layer<LAYERS.length;layer++){
-  const count=LAYERS[layer][0];
-  for(let i=0;i<count;i++)for(let a=0;a<uSteps;a++)for(let b=0;b<vSteps;b++){
-   const u=(a+.5)/uSteps,v=(b/(vSteps-1))*2-1;
-   const p=project(petalPoint(layer,i,u,v,open),yaw,pitch,scale);
-   const ix=Math.floor(p.x/cellW),iy=Math.floor(p.y/cellH);
-   if(ix<0||ix>=cols||iy<0||iy>=rows)continue;
-   const id=iy*cols+ix;if(p.z<=zbuf[id])continue;
-   zbuf[id]=p.z;
-   const facing=.5+.5*Math.cos(v*1.1+u*2.5+layer*.7);
-   const light=clamp(.2+facing*.62+Math.max(0,Math.sin(u*3+layer+t*.8))*.17,0,1);
-   const shimmer=.72+.28*Math.sin(t*4+u*13+i*2.7+layer);
-   const gi=(Math.floor(u*37)+Math.floor((v+1)*7)+i*3+layer*5+Math.floor(t*2))%WORD.length;
-   cells[id]={x:(ix+.5)*cellW,y:(iy+.5)*cellH,light:light,shimmer:shimmer,
-    ch:WORD[gi],color:hueFor(layer,i,u,v,t,light)};
-  }
- }
- const visible=[];
- ctx.save();ctx.globalCompositeOperation="lighter";
- for(let n=0;n<cells.length;n++){
-  const q=cells[n];if(!q)continue;visible.push(q);
-  ctx.globalAlpha=(.28+q.light*.32)*q.shimmer;
-  ctx.fillStyle="rgba(255,20,100,.95)";ctx.fillText(q.ch,q.x-1.25,q.y+.1);
-  ctx.fillStyle="rgba(0,235,255,.95)";ctx.fillText(q.ch,q.x+1.25,q.y-.35);
-  ctx.fillStyle="rgba(80,255,110,.65)";ctx.fillText(q.ch,q.x+.1,q.y+1);
- }
- ctx.shadowBlur=3;ctx.shadowColor="rgba(140,80,255,.85)";
- for(const q of visible){
-  ctx.globalAlpha=(.36+q.light*.59)*q.shimmer;
-  ctx.fillStyle=q.color;ctx.fillText(q.ch,q.x,q.y);
- }
- ctx.shadowBlur=0;ctx.globalAlpha=1;ctx.restore();
- ctx.save();ctx.globalCompositeOperation="lighter";ctx.lineWidth=.8;
- for(let i=0;i<7;i++){
-  const a=t*.7+i*TAU/7,rad=Math.min(W,H)*(.18+.08*Math.sin(t*1.4+i));
-  const x=W*.5+Math.cos(a)*rad,y=H*.51+Math.sin(a)*rad*.45;
-  ctx.beginPath();ctx.moveTo(x,y);
-  ctx.lineTo(x+Math.sin(t*8+i)*7,y-9-Math.cos(t*5+i)*6);
-  ctx.strokeStyle=i%2?"rgba(0,226,255,.30)":"rgba(255,30,175,.28)";ctx.stroke();
- }
- ctx.restore();return visible;
-}
-function startBurst(source){
- burst=source.map(q=>{
-  const dx=q.x-W*.5,dy=q.y-H*.51,mag=Math.hypot(dx,dy)||1;
-  const boost=.45+Math.random()*1.45;
-  return {x:q.x,y:q.y,vx:(dx/mag*35+(Math.random()-.5)*115)*boost,
-   vy:(dy/mag*30+(Math.random()-.5)*100)*boost,ch:q.ch,color:q.color,
-   life:.72+Math.random()*.38,size:.7+Math.random()*1.2};
- });
-}
-function drawBurst(t,dt){
- if(!burst)startBurst(lastGlyphs);
- ctx.save();ctx.globalCompositeOperation="lighter";
- const fade=smooth(19,21,t);
- for(const p of burst){
-  p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.994;p.vy*=.994;p.life-=dt*.17;
-  if(p.life<=0)continue;
-  const alpha=clamp(p.life,0,1)*(1-fade);
-  ctx.globalAlpha=alpha*.72;
-  ctx.fillStyle="rgba(255,25,120,.8)";ctx.fillText(p.ch,p.x-1,p.y);
-  ctx.fillStyle="rgba(0,225,255,.85)";ctx.fillText(p.ch,p.x+1,p.y-.3);
-  ctx.fillStyle=p.color;ctx.fillText(p.ch,p.x,p.y);
-  if(p.size>1.5){ctx.fillStyle="rgba(150,235,255,"+(alpha*.65)+")";ctx.fillRect(p.x+3,p.y-2,1.5,1.5)}
- }
- ctx.restore();ctx.globalAlpha=1;
+ stars=Array.from({length:Math.round(W*H/9000)},()=>({x:Math.random()*W,y:Math.random()*H,r:.3+Math.random()*1.1,p:Math.random()*TAU}));
 }
 function frame(now){
- const elapsed=(now-start)/1000,t=elapsed%21;
- const dt=last?Math.min(.04,(now-last)/1000):1/60;last=now;
- background(t);
- if(t<14.7){burst=null;lastGlyphs=buildRose(t)}
- else drawBurst(t,dt);
- const pulse=.5+.5*Math.sin(t*2.5),x=W*.5,y=H*.515,r=Math.min(W,H)*(.075+.018*pulse);
- const flare=ctx.createRadialGradient(x,y,0,x,y,r*2.5);
- flare.addColorStop(0,"rgba(255,240,255,.11)");
- flare.addColorStop(.22,"rgba(0,225,255,.08)");
- flare.addColorStop(.55,"rgba(255,20,160,.045)");
- flare.addColorStop(1,"rgba(0,0,0,0)");
- ctx.fillStyle=flare;ctx.fillRect(x-r*2.5,y-r*2.5,r*5,r*5);
+ const t=(now-start)/1000,dt=last?(now-last)/1000:0;last=now;
+ ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);
+ // tiny distant stars
+ for(const s of stars){const a=.12+.42*(.5+.5*Math.sin(t*1.8+s.p));ctx.fillStyle="rgba(130,190,255,"+a+")";ctx.fillRect(s.x,s.y,s.r,s.r)}
+ const pulse=.68+.32*Math.sin(t*2.6),beat=Math.pow(Math.max(0,Math.sin(t*2.6)),10);
+ const font=clamp(W/58,8.5,14);
+ ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="600 "+font+"px Arial,sans-serif";
+ // Outer neon heart contour
+ const scale=Math.min(W*.43,H*.34),cx=W/2,cy=H*.54;
+ ctx.save();ctx.globalCompositeOperation="lighter";ctx.lineWidth=1.8;
+ for(let k=0;k<3;k++){
+  ctx.beginPath();
+  for(let a=0;a<=180;a++){
+   const q=a/180*TAU,x=16*Math.pow(Math.sin(q),3)/18;
+   const y=(13*Math.cos(q)-5*Math.cos(2*q)-2*Math.cos(3*q)-Math.cos(4*q))/18;
+   const px=cx+x*scale,py=cy-y*scale;
+   if(a===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+  }
+  ctx.closePath();ctx.strokeStyle=k===0?"rgba(255,35,145,"+(.25+.24*pulse)+")":k===1?"rgba(0,220,255,.12)":"rgba(180,35,255,.10)";
+  ctx.shadowBlur=12+k*8;ctx.shadowColor=k===1?"#00dfff":"#ff168c";ctx.stroke();
+ }
+ ctx.shadowBlur=0;
+ rows.forEach((r,i)=>{
+  const phrase=phrases[(i+Math.floor(t*1.3))%phrases.length];
+  const span=r.right-r.left,mid=(r.left+r.right)/2;
+  const text=phrase+"   ✦   "+phrase+"   ✦   ";
+  const width=ctx.measureText(text).width;
+  const copies=Math.max(1,Math.ceil(span/width)+1);
+  const offset=((t*14+i*9)%(width));
+  const wave=.5+.5*Math.sin(t*3.1-i*.42);
+  const scan=.5+.5*Math.sin(t*2.1-i*.24);
+  const alpha=.55+.35*wave;
+  ctx.globalAlpha=alpha;
+  ctx.shadowBlur=8+beat*15;ctx.shadowColor=i%3===0?"#00dfff":i%3===1?"#ff168c":"#a72cff";
+  ctx.fillStyle=i%3===0?"#b8f7ff":i%3===1?"#ffd1e9":"#e4caff";
+  for(let c=-copies;c<=copies;c++){
+   const x=mid+c*width-offset;
+   if(x>r.left-font*2&&x<r.right+font*2)ctx.fillText(text,x,r.y);
+  }
+  // brief bright sweep, like the heart switching on
+  if(Math.abs(i/(rows.length-1)-((t*.22)%1))<.07){
+   ctx.globalAlpha=.85;ctx.fillStyle="#fff";ctx.shadowBlur=18;ctx.shadowColor="#fff";
+   ctx.fillText(phrase,mid,r.y);
+  }
+ });
+ ctx.globalAlpha=1;ctx.restore();
+ // glowing center spark
+ const glow=ctx.createRadialGradient(cx,cy,0,cx,cy,scale*.42);
+ glow.addColorStop(0,"rgba(255,55,165,"+(.045+beat*.07)+")");
+ glow.addColorStop(.45,"rgba(120,30,255,.025)");glow.addColorStop(1,"rgba(0,0,0,0)");
+ ctx.fillStyle=glow;ctx.fillRect(cx-scale*.5,cy-scale*.5,scale,scale);
  requestAnimationFrame(frame);
 }
-addEventListener("resize",resize,{passive:true});
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)last=0});
-resize();start=performance.now();requestAnimationFrame(frame);
+addEventListener("resize",resize,{passive:true});resize();start=performance.now();requestAnimationFrame(frame);
 })();
 </script>
 </body>
