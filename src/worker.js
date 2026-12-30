@@ -75,7 +75,7 @@ export default {
           body: JSON.stringify({
             url: `${url.origin}/telegram`,
             secret_token: env.WEBHOOK_SECRET,
-            allowed_updates: ["message"]
+            allowed_updates: ["message", "business_message", "business_connection"]
           })
         }
       );
@@ -114,6 +114,46 @@ export default {
         update = await request.json();
       } catch {
         return new Response("Invalid JSON", { status: 400 });
+      }
+
+      // Telegram Business / Chat Automation sends managed-chat updates as business_message.
+      // Edit the user's own .send message in place, so it appears as a message from their account.
+      const businessMessage = update?.business_message;
+      const businessText = businessMessage?.text ?? "";
+      const isBusinessSend = /^\\.send(?:\\s|$)/i.test(businessText) ||
+        /^\\/send(?:@\\w+)?(?:\\s|$)/i.test(businessText);
+
+      if (isBusinessSend && businessMessage?.chat?.id && businessMessage?.message_id) {
+        const businessConnectionId = businessMessage.business_connection_id;
+        if (!businessConnectionId) {
+          console.error("Business message is missing business_connection_id");
+          return new Response("ok");
+        }
+
+        const editResponse = await fetch(
+          `https://api.telegram.org/bot${env.BOT_TOKEN}/editMessageText`,
+          {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              business_connection_id: businessConnectionId,
+              chat_id: businessMessage.chat.id,
+              message_id: businessMessage.message_id,
+              text: START_MESSAGE,
+              reply_markup: {
+                inline_keyboard: [[
+                  { text: "Жми Жми Жми!", url: DESTINATION_URL }
+                ]]
+              }
+            })
+          }
+        );
+
+        const editResult = await editResponse.json().catch(() => null);
+        if (!editResponse.ok || !editResult?.ok) {
+          console.error("Telegram business editMessageText failed", editResult);
+        }
+        return new Response("ok");
       }
 
       const message = update?.message;
