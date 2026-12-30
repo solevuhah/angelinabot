@@ -80,13 +80,34 @@ function resize(){
   ctx.setTransform(D,0,0,D,0,0);
   makeHeart();
 }
+function smoothstep(a,b,x){
+  const v=clamp((x-a)/(b-a),0,1);
+  return v*v*(3-2*v);
+}
 function draw(now){
   const t=(now-start)/1000;
   ctx.fillStyle="#000";
   ctx.fillRect(0,0,W,H);
+
+  // A red ignition wave rises from the heart's tip to its upper curves.
+  const cycle=9.6;
+  const phase=t%cycle;
+  const ignitionDuration=5.7;
+  const progress=clamp(phase/ignitionDuration,0,1);
+  const front=0.985-progress*.97;
+  const fade=phase<7.5?1:1-smoothstep(7.5,9.6,phase);
   const centerX=W/2,centerY=H*.505;
   const halfWidth=W*.455,halfHeight=H*.345;
   const baseFont=clamp(W/44,8,15);
+
+  // Subtle dark-crimson haze behind the text heart.
+  const haze=ctx.createRadialGradient(centerX,centerY+halfHeight*.18,2,centerX,centerY,halfWidth*.95);
+  haze.addColorStop(0,"rgba(90,0,12,.16)");
+  haze.addColorStop(.55,"rgba(45,0,7,.09)");
+  haze.addColorStop(1,"rgba(0,0,0,0)");
+  ctx.fillStyle=haze;
+  ctx.fillRect(0,0,W,H);
+
   ctx.textAlign="center";
   ctx.textBaseline="middle";
   ctx.save();
@@ -94,6 +115,15 @@ function draw(now){
   rows.forEach((row,i)=>{
     const phrase=phrases[(i+Math.floor(t*.32))%phrases.length];
     const y=centerY+(row.t-.5)*2*halfHeight;
+    const lit=smoothstep(front-.045,front+.045,row.t);
+    const frontGlow=Math.exp(-Math.pow((row.t-front)/.034,2));
+    const strength=(.035+lit*.965)*fade;
+    const pulse=.94+.06*Math.sin(t*3.2-i*.26);
+    const lightness=5.5+strength*43+frontGlow*13*fade;
+    const glow=2+strength*19+frontGlow*23;
+    const redColor="hsl(354 100% "+clamp(lightness,4,64)+"%)";
+    const glowColor="rgba(255,18,42,"+clamp(.12+strength*.72+frontGlow*.16,0,.95)+")";
+
     for(let n=0;n<row.intervals.length;n++){
       const [left,right]=row.intervals[n];
       const x1=centerX+left*halfWidth;
@@ -108,12 +138,11 @@ function draw(now){
       const gap=font*1.4;
       const copies=Math.max(1,Math.floor((span+gap)/(unit+gap)));
       const line=Array(copies).fill(phrase).join("   ");
-      const hue=(318+i*17+n*28)%360;
-      const shimmer=.76+.24*Math.sin(t*2.4-i*.37);
-      ctx.globalAlpha=shimmer;
-      ctx.fillStyle="hsl("+hue+" 100% 86%)";
-      ctx.shadowColor="hsl("+hue+" 100% 64%)";
-      ctx.shadowBlur=5+2*Math.sin(t*2+i*.5);
+
+      ctx.globalAlpha=(.76+strength*.24)*pulse;
+      ctx.fillStyle=redColor;
+      ctx.shadowColor=glowColor;
+      ctx.shadowBlur=glow;
       ctx.fillText(line,mid,y);
     }
   });
