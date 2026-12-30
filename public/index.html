@@ -85,15 +85,18 @@ function pointAt(branch,distance){
     angle:Math.atan2(next.y-prev.y,next.x-prev.x)
   };
 }
-function makeGlyphs(branch,phraseOffset,reverse){
+function makeGlyphs(branch,phraseOffset){
   const glyphs=[];
   let cursor=0,phraseIndex=phraseOffset;
   ctx.font="600 "+fontSize+"px system-ui,-apple-system,Arial,sans-serif";
   while(cursor<branch.length-fontSize*2){
     const phrase=phrases[phraseIndex%phrases.length];
     phraseIndex++;
+    const phraseWidth=ctx.measureText(phrase).width;
+    const middleTangent=pointAt(branch,cursor+phraseWidth/2).angle;
+    const upsideDown=middleTangent>Math.PI/2||middleTangent< -Math.PI/2;
     const chars=Array.from(phrase);
-    if(reverse)chars.reverse();
+    if(upsideDown)chars.reverse();
     for(const char of chars){
       const width=ctx.measureText(char).width;
       const advance=Math.max(width,fontSize*.28);
@@ -118,14 +121,14 @@ function resize(){
   const cx=W/2,cy=H*.505;
   const halfW=Math.min(W*.455,H*.355);
   const halfH=halfW*1.02;
-  const minY=-.4375,maxY=.3125;
+  const minY=-17/16,maxY=5/16;
   fontSize=clamp(Math.min(W/33,H/58),10,14);
   // Both text paths start at the bottom point and travel upward to the top cleft.
   const right=buildBranch(Math.PI,0,cx,cy,halfW,halfH,minY,maxY);
   const left=buildBranch(Math.PI,TAU,cx,cy,halfW,halfH,minY,maxY);
   branches=[
-    {path:right,glyphs:makeGlyphs(right,0,false)},
-    {path:left,glyphs:makeGlyphs(left,5,true)}
+    {path:right,glyphs:makeGlyphs(right,0)},
+    {path:left,glyphs:makeGlyphs(left,5)}
   ];
 }
 function draw(now){
@@ -157,7 +160,10 @@ function draw(now){
       const blue=Math.round(4+8*brightness);
       ctx.save();
       ctx.translate(p.x,p.y);
-      ctx.rotate(p.angle);
+      let angle=p.angle;
+      if(angle>Math.PI/2)angle-=Math.PI;
+      else if(angle< -Math.PI/2)angle+=Math.PI;
+      ctx.rotate(angle);
       ctx.globalAlpha=brightness;
       ctx.fillStyle="rgb("+red+","+green+","+blue+")";
       ctx.shadowColor="rgba(255,12,30,"+Math.min(.95,.18+front*.78+brightness*.22)+")";
