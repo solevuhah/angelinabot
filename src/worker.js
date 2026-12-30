@@ -11,11 +11,14 @@ export default {
     }
 
     if (url.pathname === "/telegram" && request.method === "POST") {
-      if (env.WEBHOOK_SECRET) {
-        const suppliedSecret = request.headers.get("X-Telegram-Bot-Api-Secret-Token");
-        if (suppliedSecret !== env.WEBHOOK_SECRET) {
-          return new Response("Unauthorized", { status: 401 });
-        }
+      if (!env.WEBHOOK_SECRET) {
+        console.error("Missing WEBHOOK_SECRET secret");
+        return new Response("Worker is missing WEBHOOK_SECRET", { status: 500 });
+      }
+
+      const suppliedSecret = request.headers.get("X-Telegram-Bot-Api-Secret-Token");
+      if (suppliedSecret !== env.WEBHOOK_SECRET) {
+        return new Response("Unauthorized", { status: 401 });
       }
 
       if (!env.BOT_TOKEN) {
@@ -47,7 +50,7 @@ export default {
                 inline_keyboard: [[
                   {
                     text: "Жми Жми Жми!",
-                    url: DESTINATION_URL
+                    web_app: { url: DESTINATION_URL }
                   }
                 ]]
               }
