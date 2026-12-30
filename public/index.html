@@ -12,7 +12,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 </style>
 </head>
 <body>
-<canvas id="heart" aria-label="Сердце, составленное из фраз «Я люблю тебя» на разных языках"></canvas>
+<canvas id="heart" aria-label="Сердце, составленное из фраз о любви на разных языках"></canvas>
 <script>
 (()=>{
 "use strict";
@@ -34,123 +34,166 @@ const phrases=[
 "Aš tave myliu, Angelina","Es tevi mīlu, Angelina","Ma armastan sind, Angelina",
 "Te iubesc, Angelina","Mən səni sevirəm, Angelina","მიყვარხარ, ანჯელინა",
 "אני אוהבת אותך, אנג'לינה","Ngiyakuthanda, Angelina","Ke a u rata, Angelina",
-"Te dua, Angelina","Català: t’estimo, Angelina","Is breá liom tú, Angelina"
+"Te dua, Angelina","T’estimo, Angelina","Is breá liom tú, Angelina"
 ];
-let W=0,H=0,D=1,rows=[],start=0;
+const TAU=Math.PI*2;
+let W=0,H=0,D=1,rows=[],heartPoints=[],minHeartY=0,maxHeartY=0,start=0;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-
+function smoothstep(a,b,x){
+  const v=clamp((x-a)/(b-a),0,1);
+  return v*v*(3-2*v);
+}
+function heartPoint(a){
+  return {
+    x:Math.pow(Math.sin(a),3),
+    y:(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a))/16
+  };
+}
 function makeHeart(){
-  const pts=[];
-  let minY=Infinity,maxY=-Infinity;
-  // Parametric heart polygon. The text itself will be clipped to its horizontal slices.
+  heartPoints=[];
+  minHeartY=Infinity;
+  maxHeartY=-Infinity;
   for(let i=0;i<=900;i++){
-    const a=i/900*TAU;
-    const x=16*Math.pow(Math.sin(a),3)/16;
-    const y=(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a))/16;
-    pts.push({x,y});
-    minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+    const p=heartPoint(i/900*TAU);
+    heartPoints.push(p);
+    minHeartY=Math.min(minHeartY,p.y);
+    maxHeartY=Math.max(maxHeartY,p.y);
   }
-  const count=clamp(Math.floor(H/31),23,31);
+  const count=clamp(Math.round(H/31),22,29);
   rows=[];
   for(let j=0;j<count;j++){
     const t=.018+j/(count-1)*.964;
-    const y=maxY-t*(maxY-minY);
+    const targetY=maxHeartY-t*(maxHeartY-minHeartY);
     const hits=[];
-    for(let k=0;k<pts.length-1;k++){
-      const a=pts[k],b=pts[k+1];
-      if((a.y<=y&&b.y>y)||(b.y<=y&&a.y>y)){
-        const f=(y-a.y)/(b.y-a.y);
+    for(let k=0;k<heartPoints.length-1;k++){
+      const a=heartPoints[k],b=heartPoints[k+1];
+      if((a.y<=targetY&&b.y>targetY)||(b.y<=targetY&&a.y>targetY)){
+        const f=(targetY-a.y)/(b.y-a.y);
         hits.push(a.x+(b.x-a.x)*f);
       }
     }
     hits.sort((a,b)=>a-b);
     const intervals=[];
     for(let k=0;k+1<hits.length;k+=2){
-      if(hits[k+1]-hits[k]>.012) intervals.push([hits[k],hits[k+1]]);
+      if(hits[k+1]-hits[k]>.018) intervals.push([hits[k],hits[k+1]]);
     }
     if(intervals.length)rows.push({t,intervals,index:j});
   }
 }
 function resize(){
-  D=Math.min(window.devicePixelRatio||1,1.7);
-  W=window.visualViewport?.width||window.innerWidth;
-  H=window.visualViewport?.height||window.innerHeight;
-  canvas.width=Math.round(W*D);canvas.height=Math.round(H*D);
+  D=Math.min(window.devicePixelRatio||1,2);
+  W=window.visualViewport?window.visualViewport.width:window.innerWidth;
+  H=window.visualViewport?window.visualViewport.height:window.innerHeight;
+  canvas.width=Math.round(W*D);
+  canvas.height=Math.round(H*D);
   ctx.setTransform(D,0,0,D,0,0);
   makeHeart();
 }
-function smoothstep(a,b,x){
-  const v=clamp((x-a)/(b-a),0,1);
-  return v*v*(3-2*v);
+function framePoint(a,cx,cy,halfW,halfH){
+  const p=heartPoint(a);
+  const ny=(p.y-minHeartY)/(maxHeartY-minHeartY);
+  return {x:cx+p.x*halfW,y:cy+(.5-ny)*2*halfH};
+}
+function drawFrameSide(progress,side,cx,cy,halfW,halfH){
+  const steps=Math.max(2,Math.round(180*progress));
+  ctx.beginPath();
+  for(let i=0;i<=steps;i++){
+    const f=i/180;
+    const a=Math.PI+side*Math.PI*f;
+    const p=framePoint(a,cx,cy,halfW,halfH);
+    if(i===0)ctx.moveTo(p.x,p.y);
+    else ctx.lineTo(p.x,p.y);
+  }
+  ctx.stroke();
 }
 function draw(now){
-  const t=(now-start)/1000;
+  const elapsed=(now-start)/1000;
+  const cycle=9.4;
+  const phase=elapsed%cycle;
   ctx.fillStyle="#000";
   ctx.fillRect(0,0,W,H);
 
-  // Begin completely black, then ignite each row from both outer edges inward.
-  if(t>0.85){
-    const progress=smoothstep(0.95,5.2,t);
-    const centerX=W/2;
-    const centerY=H*.51;
-    const unit=Math.min(W*.47,H*.34);
-    const halfWidth=unit;
-    const halfHeight=unit*.91;
-    const baseFont=clamp(Math.min(W/29,H/52),10,17);
+  const unit=Math.min(W*.455,H*.34);
+  const halfW=unit;
+  const halfH=unit*.88;
+  const cx=W/2;
+  const cy=H*.505;
 
+  // The frame rises from the bottom point along both sides.
+  const frameProgress=smoothstep(.25,2.15,phase);
+  if(frameProgress>0){
+    const fade=phase>8.8?1-smoothstep(8.8,9.4,phase):1;
+    ctx.save();
+    ctx.lineWidth=2;
+    ctx.lineCap="round";
+    ctx.lineJoin="round";
+    ctx.globalAlpha=fade;
+    ctx.strokeStyle="#e51c32";
+    ctx.shadowColor="#ff1b35";
+    ctx.shadowBlur=7;
+    drawFrameSide(frameProgress,-1,cx,cy,halfW,halfH);
+    drawFrameSide(frameProgress,1,cx,cy,halfW,halfH);
+    ctx.restore();
+  }
+
+  // The words are revealed in a clear left-to-right sweep.
+  const reveal=smoothstep(1.35,4.8,phase);
+  if(reveal>0){
+    const leftEdge=cx-halfW;
+    const revealWidth=2*halfW*reveal;
+    const warmth=smoothstep(1.4,4.5,phase);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(leftEdge-2,0,revealWidth+4,H);
+    ctx.clip();
     ctx.textAlign="center";
     ctx.textBaseline="middle";
-    ctx.save();
-    ctx.globalCompositeOperation="source-over";
-
+    const baseFont=clamp(Math.min(W/31,H/64),9.5,13.5);
     rows.forEach((row,i)=>{
-      const phrase=phrases[(i+Math.floor(t*.16))%phrases.length];
-      const y=centerY+(row.t-.5)*2*halfHeight;
-
+      const phrase=phrases[i%phrases.length];
+      const y=cy+(row.t-.5)*2*halfH;
       row.intervals.forEach(([left,right])=>{
-        const x1=centerX+left*halfWidth;
-        const x2=centerX+right*halfWidth;
+        const x1=cx+left*halfW;
+        const x2=cx+right*halfW;
         const span=x2-x1;
         const mid=(x1+x2)/2;
-
         ctx.font="600 "+baseFont+"px system-ui,Arial,sans-serif";
         const phraseWidth=ctx.measureText(phrase).width;
-        const font=clamp(baseFont*Math.min(1,(span*.96)/Math.max(phraseWidth,1)),6.2,baseFont);
+        const font=clamp(baseFont*Math.min(1,(span*.96)/Math.max(phraseWidth,1)),6,baseFont);
         ctx.font="600 "+font+"px system-ui,Arial,sans-serif";
-
-        const unitWidth=ctx.measureText(phrase).width;
-        const gap=font*1.25;
-        const copies=Math.max(1,Math.floor((span+gap)/(unitWidth+gap)));
+        const phraseWidthAtSize=ctx.measureText(phrase).width;
+        const gap=font*1.1;
+        const copies=Math.max(1,Math.floor((span+gap)/(phraseWidthAtSize+gap)));
         const line=Array(copies).fill(phrase).join("   ");
-
-        const gradient=ctx.createLinearGradient(x1,0,x2,0);
-        const stops=16;
-        for(let s=0;s<=stops;s++){
-          const position=s/stops;
-          const fromEdge=Math.min(position,1-position)*2;
-          const lit=progress<=0?0:smoothstep(Math.max(0,fromEdge-.025),Math.min(1,fromEdge+.025),progress);
-          const pulse=progress>.96?(.94+.06*Math.sin(t*2.2)):1;
-          const brightness=lit*pulse;
-          const red=Math.round(5+brightness*238);
-          const green=Math.round(brightness*3);
-          const blue=Math.round(1+brightness*12);
-          gradient.addColorStop(position,"rgb("+red+","+green+","+blue+")");
-        }
-
-        const glowPower=progress*progress;
-        ctx.globalAlpha=1;
-        ctx.fillStyle=gradient;
-        ctx.shadowColor="rgba(255,0,22,"+(glowPower*.62)+")";
-        ctx.shadowBlur=glowPower*8;
+        ctx.globalAlpha=.72+.28*warmth;
+        ctx.fillStyle="rgb(255,"+Math.round(20+25*warmth)+","+Math.round(28+22*warmth)+")";
+        ctx.shadowColor="rgba(255,15,35,"+(.35+.45*warmth)+")";
+        ctx.shadowBlur=2+5*warmth;
         ctx.fillText(line,mid,y);
       });
     });
     ctx.restore();
+
+    // A subtle moving edge marks the reveal without adding extra decoration.
+    if(phase>1.35&&phase<5){
+      const edgeX=leftEdge+revealWidth;
+      ctx.save();
+      ctx.globalAlpha=.7;
+      ctx.strokeStyle="#ff3a4f";
+      ctx.lineWidth=1.2;
+      ctx.shadowColor="#ff142e";
+      ctx.shadowBlur=9;
+      ctx.beginPath();
+      ctx.moveTo(edgeX,cy-halfH);
+      ctx.lineTo(edgeX,cy+halfH);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
   requestAnimationFrame(draw);
 }
 addEventListener("resize",resize,{passive:true});
-if(window.visualViewport) window.visualViewport.addEventListener("resize",resize,{passive:true});
+if(window.visualViewport)window.visualViewport.addEventListener("resize",resize,{passive:true});
 resize();
 start=performance.now();
 requestAnimationFrame(draw);
