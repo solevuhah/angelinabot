@@ -132,9 +132,8 @@ export default {
 
         // Only run commands sent by the owner of the connected business account,
         // never commands sent by the other person in the conversation.
-        const connectionResponse = await fetch(
-          \`https://api.telegram.org/bot\${env.BOT_TOKEN}/getBusinessConnection?business_connection_id=\${encodeURIComponent(businessConnectionId)}\`
-        );
+        const connectionUrl = "https://api.telegram.org/bot" + env.BOT_TOKEN + "/getBusinessConnection?business_connection_id=" + encodeURIComponent(businessConnectionId);
+        const connectionResponse = await fetch(connectionUrl);
         const connectionResult = await connectionResponse.json().catch(() => null);
         const connection = connectionResult?.result;
         if (!connectionResponse.ok || !connectionResult?.ok || !connection?.user?.id) {
