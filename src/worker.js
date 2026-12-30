@@ -125,8 +125,27 @@ export default {
 
       if (isBusinessSend && businessMessage?.chat?.id && businessMessage?.message_id) {
         const businessConnectionId = businessMessage.business_connection_id;
-        if (!businessConnectionId) {
-          console.error("Business message is missing business_connection_id");
+        if (!businessConnectionId || businessMessage.chat.type !== "private") {
+          console.error("Business .send requires a private chat and business_connection_id");
+          return new Response("ok");
+        }
+
+        // Only run commands sent by the owner of the connected business account,
+        // never commands sent by the other person in the conversation.
+        const connectionResponse = await fetch(
+          \`https://api.telegram.org/bot\${env.BOT_TOKEN}/getBusinessConnection?business_connection_id=\${encodeURIComponent(businessConnectionId)}\`
+        );
+        const connectionResult = await connectionResponse.json().catch(() => null);
+        const connection = connectionResult?.result;
+        if (!connectionResponse.ok || !connectionResult?.ok || !connection?.user?.id) {
+          console.error("Telegram getBusinessConnection failed", connectionResult);
+          return new Response("ok");
+        }
+        if (connection.user.id !== businessMessage.from?.id) {
+          return new Response("ok");
+        }
+        if (!connection.is_enabled || !connection.rights?.can_reply) {
+          console.error("Business connection is disabled or lacks can_reply permission");
           return new Response("ok");
         }
 
