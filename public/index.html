@@ -6,105 +6,124 @@
 <meta name="theme-color" content="#000000">
 <title>Ангелина</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
-#title{position:fixed;top:max(22px,env(safe-area-inset-top));left:0;width:100%;text-align:center;color:#fff4fb;pointer-events:none;font:600 clamp(13px,3vw,18px)/1.5 Georgia,serif;letter-spacing:.42em;text-shadow:0 0 8px #ff3b9d,0 0 22px #ff168c,0 0 34px #a900ff;opacity:.86}
-#sub{display:block;margin-top:5px;font:9px/1.4 monospace;letter-spacing:.35em;color:#b9eaff;text-shadow:0 0 12px #00bfff}
 </style>
 </head>
 <body>
-<canvas id="heart"></canvas>
-<div id="title">АНГЕЛИНА<span id="sub">ТЫ ОСОБЕННАЯ · YOU ARE SPECIAL</span></div>
+<canvas id="heart" aria-label="Сердце, составленное из фраз «Я люблю тебя» на разных языках"></canvas>
 <script>
 (()=>{
 "use strict";
-const canvas=document.getElementById("heart"),ctx=canvas.getContext("2d",{alpha:false});
+const canvas=document.getElementById("heart");
+const ctx=canvas.getContext("2d",{alpha:false});
 const phrases=[
-"Я люблю тебя, Ангелина!","I love you, Angelina!","Te amo, Angelina!","Je t’aime, Angelina!",
-"Ich liebe dich, Angelina!","Ti amo, Angelina!","Eu te amo, Angelina!","Te quiero, Angelina!",
-"愛してる、アンジェリーナ！","愛してるよ、アンジェリーナ！","사랑해, 안젤리나!","Я цябе кахаю, Ангеліна!",
-"Я кохаю тебе, Ангеліно!","Обичам те, Ангелина!","Szeretlek, Angelina!","Miluji tě, Angelino!",
-"Ľúbim ťa, Angelina!","Kocham cię, Angelino!","Ljubim te, Angelina!","Volim te, Angelina!",
-"Σ’ αγαπώ, Αντζελίνα!","Seni seviyorum, Angelina!","دوستت دارم، آنجلینا!","أحبك يا أنجلينا!",
-"मैं तुमसे प्यार करता हूँ, एंजेलीना!","நான் உன்னை காதலிக்கிறேன், ஏஞ்சலினா!","รักเธอนะ แองเจลิน่า!",
-"Anh yêu em, Angelina!","Aku cinta kamu, Angelina!","Mahal kita, Angelina!","Jeg elsker dig, Angelina!",
-"Ik hou van je, Angelina!","Jag älskar dig, Angelina!","Jeg elsker deg, Angelina!","Rakastan sinua, Angelina!",
-"Ég elska þig, Angelina!","Aš tave myliu, Angelina!","Es tevi mīlu, Angelina!","Ma armastan sind, Angelina!",
-"Te iubesc, Angelina!","Volim te, Angelina!","Mən səni sevirəm, Angelina!","მიყვარხარ, ანჯელინა!",
-"אני אוהב אותך, אנג'לינה!","אני אוהבת אותך, אנג'לינה!","Seni seviyorum, Angelina!","Kuv hlub koj, Angelina!"
+"Я тебя люблю, Ангелина","I love you, Angelina","Te amo, Angelina",
+"Je t’aime, Angelina","Ich liebe dich, Angelina","Ti amo, Angelina",
+"Eu te amo, Angelina","Te quiero, Angelina","愛してる、アンジェリーナ",
+"사랑해, 안젤리나","Я цябе кахаю, Ангеліна","Я кохаю тебе, Ангеліно",
+"Обичам те, Ангелина","Szeretlek, Angelina","Miluji tě, Angelino",
+"Ľúbim ťa, Angelina","Kocham cię, Angelino","Ljubim te, Angelina",
+"Volim te, Angelina","Σ’ αγαπώ, Αντζελίνα","Seni seviyorum, Angelina",
+"دوستت دارم، آنجلینا","أحبك يا أنجلينا","मैं तुमसे प्यार करता हूँ, एंजेलीना",
+"நான் உன்னை காதலிக்கிறேன், ஏஞ்சலினா","รักเธอนะ แองเจลิน่า",
+"Anh yêu em, Angelina","Aku cinta kamu, Angelina","Mahal kita, Angelina",
+"Jeg elsker dig, Angelina","Ik hou van je, Angelina","Jag älskar dig, Angelina",
+"Jeg elsker deg, Angelina","Rakastan sinua, Angelina","Ég elska þig, Angelina",
+"Aš tave myliu, Angelina","Es tevi mīlu, Angelina","Ma armastan sind, Angelina",
+"Te iubesc, Angelina","Mən səni sevirəm, Angelina","მიყვარხარ, ანჯელინა",
+"אני אוהבת אותך, אנג'לינה","Ngiyakuthanda, Angelina","Ke a u rata, Angelina",
+"Te dua, Angelina","Català: t’estimo, Angelina","Is breá liom tú, Angelina"
 ];
-const TAU=Math.PI*2;let W=0,H=0,D=1,rows=[],stars=[],start=0,last=0;
+const TAU=Math.PI*2;
+let W=0,H=0,D=1,rows=[],outline=[],start=0;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const inside=(x,y)=>Math.pow(x*x+y*y-1,3)-x*x*y*y*y<=0;
+
+function makeHeart(){
+  const pts=[];
+  let minY=Infinity,maxY=-Infinity;
+  // Parametric heart polygon. The text itself will be clipped to its horizontal slices.
+  for(let i=0;i<=900;i++){
+    const a=i/900*TAU;
+    const x=16*Math.pow(Math.sin(a),3)/16;
+    const y=(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a))/16;
+    pts.push({x,y});
+    minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+  }
+  outline=pts;
+  const count=clamp(Math.floor(H/18),27,43);
+  rows=[];
+  for(let j=0;j<count;j++){
+    const t=.018+j/(count-1)*.964;
+    const y=maxY-t*(maxY-minY);
+    const hits=[];
+    for(let k=0;k<pts.length-1;k++){
+      const a=pts[k],b=pts[k+1];
+      if((a.y<=y&&b.y>y)||(b.y<=y&&a.y>y)){
+        const f=(y-a.y)/(b.y-a.y);
+        hits.push(a.x+(b.x-a.x)*f);
+      }
+    }
+    hits.sort((a,b)=>a-b);
+    const intervals=[];
+    for(let k=0;k+1<hits.length;k+=2){
+      if(hits[k+1]-hits[k]>.012) intervals.push([hits[k],hits[k+1]]);
+    }
+    if(intervals.length)rows.push({t,intervals,index:j});
+  }
+}
 function resize(){
- D=Math.min(devicePixelRatio||1,1.6);W=innerWidth;H=innerHeight;
- canvas.width=Math.round(W*D);canvas.height=Math.round(H*D);
- ctx.setTransform(D,0,0,D,0,0);
- const scale=Math.min(W*.43,H*.34),cx=W/2,cy=H*.54;
- const n=Math.max(25,Math.min(43,Math.floor(H/19)));
- rows=[];
- for(let j=0;j<n;j++){
-  const yy=-.96+j*1.92/(n-1), xs=[];
-  for(let x=-1.25;x<=1.25;x+=.006)if(inside(x,yy))xs.push(x);
-  if(xs.length)rows.push({y:cy-yy*scale,left:cx+xs[0]*scale,right:cx+xs[xs.length-1]*scale,index:j});
- }
- stars=Array.from({length:Math.round(W*H/9000)},()=>({x:Math.random()*W,y:Math.random()*H,r:.3+Math.random()*1.1,p:Math.random()*TAU}));
+  D=Math.min(window.devicePixelRatio||1,1.7);
+  W=window.innerWidth;H=window.innerHeight;
+  canvas.width=Math.round(W*D);canvas.height=Math.round(H*D);
+  ctx.setTransform(D,0,0,D,0,0);
+  makeHeart();
 }
-function frame(now){
- const t=(now-start)/1000,dt=last?(now-last)/1000:0;last=now;
- ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);
- // tiny distant stars
- for(const s of stars){const a=.12+.42*(.5+.5*Math.sin(t*1.8+s.p));ctx.fillStyle="rgba(130,190,255,"+a+")";ctx.fillRect(s.x,s.y,s.r,s.r)}
- const pulse=.68+.32*Math.sin(t*2.6),beat=Math.pow(Math.max(0,Math.sin(t*2.6)),10);
- const font=clamp(W/58,8.5,14);
- ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="600 "+font+"px Arial,sans-serif";
- // Outer neon heart contour
- const scale=Math.min(W*.43,H*.34),cx=W/2,cy=H*.54;
- ctx.save();ctx.globalCompositeOperation="lighter";ctx.lineWidth=1.8;
- for(let k=0;k<3;k++){
-  ctx.beginPath();
-  for(let a=0;a<=180;a++){
-   const q=a/180*TAU,x=16*Math.pow(Math.sin(q),3)/18;
-   const y=(13*Math.cos(q)-5*Math.cos(2*q)-2*Math.cos(3*q)-Math.cos(4*q))/18;
-   const px=cx+x*scale,py=cy-y*scale;
-   if(a===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
-  }
-  ctx.closePath();ctx.strokeStyle=k===0?"rgba(255,35,145,"+(.25+.24*pulse)+")":k===1?"rgba(0,220,255,.12)":"rgba(180,35,255,.10)";
-  ctx.shadowBlur=12+k*8;ctx.shadowColor=k===1?"#00dfff":"#ff168c";ctx.stroke();
- }
- ctx.shadowBlur=0;
- rows.forEach((r,i)=>{
-  const phrase=phrases[(i+Math.floor(t*1.3))%phrases.length];
-  const span=r.right-r.left,mid=(r.left+r.right)/2;
-  const text=phrase+"   ✦   "+phrase+"   ✦   ";
-  const width=ctx.measureText(text).width;
-  const copies=Math.max(1,Math.ceil(span/width)+1);
-  const offset=((t*14+i*9)%(width));
-  const wave=.5+.5*Math.sin(t*3.1-i*.42);
-  const scan=.5+.5*Math.sin(t*2.1-i*.24);
-  const alpha=.55+.35*wave;
-  ctx.globalAlpha=alpha;
-  ctx.shadowBlur=8+beat*15;ctx.shadowColor=i%3===0?"#00dfff":i%3===1?"#ff168c":"#a72cff";
-  ctx.fillStyle=i%3===0?"#b8f7ff":i%3===1?"#ffd1e9":"#e4caff";
-  for(let c=-copies;c<=copies;c++){
-   const x=mid+c*width-offset;
-   if(x>r.left-font*2&&x<r.right+font*2)ctx.fillText(text,x,r.y);
-  }
-  // brief bright sweep, like the heart switching on
-  if(Math.abs(i/(rows.length-1)-((t*.22)%1))<.07){
-   ctx.globalAlpha=.85;ctx.fillStyle="#fff";ctx.shadowBlur=18;ctx.shadowColor="#fff";
-   ctx.fillText(phrase,mid,r.y);
-  }
- });
- ctx.globalAlpha=1;ctx.restore();
- // glowing center spark
- const glow=ctx.createRadialGradient(cx,cy,0,cx,cy,scale*.42);
- glow.addColorStop(0,"rgba(255,55,165,"+(.045+beat*.07)+")");
- glow.addColorStop(.45,"rgba(120,30,255,.025)");glow.addColorStop(1,"rgba(0,0,0,0)");
- ctx.fillStyle=glow;ctx.fillRect(cx-scale*.5,cy-scale*.5,scale,scale);
- requestAnimationFrame(frame);
+function draw(now){
+  const t=(now-start)/1000;
+  ctx.fillStyle="#000";
+  ctx.fillRect(0,0,W,H);
+  const centerX=W/2,centerY=H*.505;
+  const halfWidth=W*.455,halfHeight=H*.345;
+  const baseFont=clamp(W/44,8,15);
+  ctx.textAlign="center";
+  ctx.textBaseline="middle";
+  ctx.save();
+  ctx.globalCompositeOperation="lighter";
+  rows.forEach((row,i)=>{
+    const phrase=phrases[(i+Math.floor(t*.32))%phrases.length];
+    const y=centerY+(row.t-.5)*2*halfHeight;
+    for(let n=0;n<row.intervals.length;n++){
+      const [left,right]=row.intervals[n];
+      const x1=centerX+left*halfWidth;
+      const x2=centerX+right*halfWidth;
+      const span=x2-x1;
+      const mid=(x1+x2)/2;
+      ctx.font="600 "+baseFont+"px system-ui,Arial,sans-serif";
+      const phraseWidth=ctx.measureText(phrase).width;
+      const font=clamp(baseFont*Math.min(1,(span*.94)/Math.max(phraseWidth,1)),5.2,baseFont);
+      ctx.font="600 "+font+"px system-ui,Arial,sans-serif";
+      const unit=ctx.measureText(phrase).width;
+      const gap=font*1.4;
+      const copies=Math.max(1,Math.floor((span+gap)/(unit+gap)));
+      const line=Array(copies).fill(phrase).join("   ");
+      const hue=(318+i*17+n*28)%360;
+      const shimmer=.76+.24*Math.sin(t*2.4-i*.37);
+      ctx.globalAlpha=shimmer;
+      ctx.fillStyle="hsl("+hue+" 100% 86%)";
+      ctx.shadowColor="hsl("+hue+" 100% 64%)";
+      ctx.shadowBlur=5+2*Math.sin(t*2+i*.5);
+      ctx.fillText(line,mid,y);
+    }
+  });
+  ctx.restore();
+  requestAnimationFrame(draw);
 }
-addEventListener("resize",resize,{passive:true});resize();start=performance.now();requestAnimationFrame(frame);
+addEventListener("resize",resize,{passive:true});
+resize();
+start=performance.now();
+requestAnimationFrame(draw);
 })();
 </script>
 </body>
