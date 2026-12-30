@@ -1,42 +1,46 @@
-# angelinabot 🌹
+# angelinabot
 
-Telegram bot + Cloudflare Worker + romantic particle rose Web App.
+Telegram-бот на Cloudflare Worker.
 
-## What it does
-- User sends `/start` to the bot in a private chat.
-- The bot replies with **«Для тебя ❤️»** and an **«Открыть 🌹»** Web App button.
-- The button opens the rose animation hosted by the same Cloudflare Worker.
+## Что делает бот
 
-## Deploy to Cloudflare
+После команды `/start` в личном чате бот отправляет заданное сообщение Ангелине и inline-кнопку **«Жми Жми Жми!»**. Кнопка открывает указанный внешний сайт через Telegram.
 
-Requirements: Node.js and a Cloudflare account.
+Адрес сайта задаётся в начале файла `src/worker.js`.
+
+## Настройки Cloudflare
+
+В Cloudflare Worker с именем `angelinabot` должны быть добавлены Secrets:
+
+- `BOT_TOKEN` — токен бота от @BotFather.
+- `WEBHOOK_SECRET` — секретная строка для проверки Telegram webhook.
+
+Не добавляйте токены и секреты в GitHub.
+
+## Webhook
+
+Webhook должен указывать на адрес Worker с окончанием `/telegram` и использовать тот же `WEBHOOK_SECRET`, который сохранён в Cloudflare.
+
+Пример команды (замените значения своими):
+
+```text
+https://api.telegram.org/bot<BOT_TOKEN>/setWebhook?url=https://<WORKER_URL>/telegram&secret_token=<WEBHOOK_SECRET>
+```
+
+Проверка Worker:
+
+```text
+https://<WORKER_URL>/health
+```
+
+Должен вернуться JSON с `"ok": true`.
+
+## Разработка и публикация
 
 ```bash
 npm install
-npx wrangler login
+npm run dev
 npm run deploy
 ```
 
-After deploying, copy the Worker URL, for example:
-`https://angelinabot.<your-subdomain>.workers.dev`
-
-## Configure Telegram
-
-1. Create a bot with [@BotFather](https://t.me/BotFather) using `/newbot`.
-2. In Cloudflare, open **Workers & Pages → angelinabot → Settings → Variables and Secrets**.
-3. Add these secrets:
-   - `BOT_TOKEN`: token from BotFather.
-   - `WEBHOOK_SECRET`: a random string of 32+ characters (letters and digits).
-4. Set the Telegram webhook. Replace placeholders and open this URL in a browser:
-
-```text
-https://api.telegram.org/bot<BOT_TOKEN>/setWebhook?url=https://angelinabot.<your-subdomain>.workers.dev/telegram&secret_token=<WEBHOOK_SECRET>
-```
-
-5. Open your bot in Telegram and send `/start`.
-
-## Notes
-- Telegram Web App buttons are supported in a private chat with the bot.
-- The Worker serves the static page and receives Telegram updates at `/telegram`.
-- Never commit bot tokens or webhook secrets to GitHub.
-- This is the first visual implementation; the rose particle silhouette and timing can be tuned further against the reference video.
+Cloudflare Worker использует `wrangler.toml`; папка `public` подключена как статические assets.
